@@ -92,10 +92,15 @@ function renderFooter() {
     <footer class="footer">
       <div class="footer-inner">
         <p>Ultralight × OTClient 4.0 Integration Guide · Construído com ❤️ para a comunidade OT</p>
+        <p style="font-size: 0.875rem; opacity: 0.8; margin-top: 0.5rem;">
+          Tutorial por <a href="https://tibiadevs.com/forums/topic/1577-utiliza%C3%A7%C3%A3o-de-htmlcssjs-dentro-do-client-mehah-com-ultralight/" target="_blank" style="color: var(--accent-purple);">Zmovir</a> · 
+          Layout por <a href="https://github.com/Mateuzkl" target="_blank" style="color: var(--accent-cyan);">Mateuzkl</a>
+        </p>
         <div class="footer-links">
           <a href="https://ultralig.ht/" target="_blank">Ultralight</a>
           <a href="https://github.com/edubart/otclient" target="_blank">OTClient</a>
           <a href="https://docs.ultralig.ht/" target="_blank">Ultralight Docs</a>
+          <a href="https://tibiadevs.com/forums/topic/1577-utiliza%C3%A7%C3%A3o-de-htmlcssjs-dentro-do-client-mehah-com-ultralight/#comment-8116" target="_blank">Tutorial Original</a>
         </div>
       </div>
     </footer>

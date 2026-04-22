@@ -1,6 +1,20 @@
 # Ultralight × OTClient 4.0 — Integration Guide
 
+**Construído com ❤️ para a comunidade OT**
+
 Website interativo multi-página com o guia completo da integração do Ultralight no OTClient 4.0.
+
+## 🎓 Tutorial Completo
+
+Acesse o site com tutorial passo a passo: **[https://mateuzkl.github.io/Ultralight_-_OTClient/](https://mateuzkl.github.io/Ultralight_-_OTClient/)**
+
+## 👥 Créditos
+
+- **[Zmovir](https://tibiadevs.com/forums/topic/1577-utiliza%C3%A7%C3%A3o-de-htmlcssjs-dentro-do-client-mehah-com-ultralight/)** - Criador da integração original, biblioteca (libnero) e tutorial
+- **Comunidade TibiaDevs** - Contribuições e suporte ao desenvolvimento
+- **[Mateuzkl](https://github.com/Mateuzkl)** - Layout e design visual do site interativo
+
+> 📖 Tutorial original por Zmovir disponível em: [TibiaDevs Forums](https://tibiadevs.com/forums/topic/1577-utiliza%C3%A7%C3%A3o-de-htmlcssjs-dentro-do-client-mehah-com-ultralight/#comment-8116)
 
 ## Como abrir
 
