@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Considerações Finais — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Build &amp; Deploy</span> <span>/</span>
+        <span>Considerações Finais</span>
+      </div>
+      <h1>Considerações finais</h1>
+      <p class="description">
+        Cinco pontos importantes para fechar — filosofia da integração, decisões técnicas e limites.
+      </p>
+    </div>
+
+    <h2 id="points">Os cinco pontos essenciais</h2>
+
+    <div class="features-grid" style="margin-top: 24px;">
+      <div class="feature-card">
+        <div class="feature-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+        </div>
+        <h3>Completamente opcional</h3>
+        <p>Se o SDK não estiver presente no CMake, o cliente compila e funciona normalmente <strong>sem nenhuma feature web</strong>. Zero dor pra quem não usa.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon blue">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+        </div>
+        <h3>CPU renderer</h3>
+        <p>Ultralight roda com <code>is_accelerated = false</code>. Conversão BGRA→RGBA é feita em software a cada frame com <strong>dirty bounds</strong> para minimizar uploads.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon cyan">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+        </div>
+        <h3>Input exclusivo</h3>
+        <p>Se o mouse está sobre uma view Ultralight, o OTUI <strong>não recebe</strong> o evento, e vice-versa. Sem ambiguidade, sem double-handling.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon green">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <h3>Init sob demanda</h3>
+        <p>A inicialização é feita via Lua (<code>g_ultralight.initialize()</code>), <strong>não no startup</strong> do cliente. O engine só liga quando você precisa dele.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon amber">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"></path><path d="M8 10h8M8 14h5"></path></svg>
+        </div>
+        <h3>Bridge simples</h3>
+        <p>O canal JS→Lua usa <code>document.title</code> e <code>window.location.hash</code> — <strong>sem threading complexo, sem WebSockets</strong>. Simples e suficiente.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon rose">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2z"></path></svg>
+        </div>
+        <h3>O resto é com você</h3>
+        <p>A parte difícil (encanamento C++) está <strong>pronta e documentada</strong>. HTML, CSS, JS das telas são por conta de quem for usar.</p>
+      </div>
+    </div>
+
+    <h2 id="perf">Notas de performance</h2>
+
+    <p>
+      Em testes internos, uma view 1280×720 em idle (sem animações) consome ~0.3% de CPU e uploads &lt; 10 KB/frame (região do cursor piscando). Com uma animação CSS ativa em tela cheia, sobe para ~5% de CPU — perfeitamente aceitável para UIs de jogo.
+    </p>
+
+    <div class="callout info">
+      <div class="callout-icon">ℹ️</div>
+      <div class="callout-body">
+        <p class="callout-title">Dica de perf</p>
+        <p>Evite animações CSS que cobrem a tela inteira. Prefira transformações em pequenos elementos — o dirty bounds é seu melhor amigo. <code>transform: translate()</code> é mais barato que alterar <code>left/top</code>.</p>
+      </div>
+    </div>
+
+    <h2 id="limits">Limites atuais</h2>
+
+    <ul>
+      <li><strong>CPU rendering.</strong> Não tiramos proveito da GPU para o composite do Ultralight. Um path acelerado exigiria compartilhar o GL context — possível, mas complicado.</li>
+      <li><strong>Uma-direção para retorno.</strong> JS → Lua não tem retorno síncrono. Se precisar, use callback em JS.</li>
+      <li><strong>Sem acesso direto ao filesystem de sprites.</strong> Por isso existe o helper <code>getItemSpriteDataUri</code> — você tem que puxar os sprites explicitamente.</li>
+      <li><strong>Windows-first.</strong> A detecção de path do SDK e a config de DLL assume layout Windows. Portar para Linux/macOS é direto, mas requer ajustes.</li>
+    </ul>
+
+    <h2 id="next">Para onde levar essa integração</h2>
+
+    <p>Ideias para próximos passos:</p>
+
+    <ul>
+      <li><strong>Path acelerado por GPU</strong> — compartilhar o GL context do OTClient com o Ultralight para pular a conversão BGRA→RGBA.</li>
+      <li><strong>Lua bindings para DOM</strong> — expor elementos do DOM direto para o Lua (ao invés de só callbacks de função).</li>
+      <li><strong>Hot-reload</strong> — detectar mudança em arquivos <code>.html</code>/<code>.css</code> e recarregar a view automaticamente.</li>
+      <li><strong>Sistema de assets</strong> — servidor HTTP embarcado para que <code>&lt;img src="/item/2160"&gt;</code> funcione nativamente.</li>
+      <li><strong>Dev tools</strong> — habilitar o WebKit Inspector para debug visual de CSS direto no cliente.</li>
+    </ul>
+
+    <!-- Final CTA -->
+    <div class="cta" style="margin-top: 60px;">
+      <div class="cta-content">
+        <span class="eyebrow">Chegou ao fim</span>
+        <h2>Agora é mão na massa</h2>
+        <p>Você tem tudo que precisa pra começar. O encanamento está feito. Hora de escrever aquela UI que você sempre quis ter no cliente.</p>
+        <div class="hero-actions" style="margin-bottom: 0;">
+          <a href="lua-usage.html" class="btn btn-primary">Revisar API Lua</a>
+          <a href="../index.html" class="btn btn-secondary">Voltar ao início</a>
+        </div>
+      </div>
+    </div>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#points" class="active">Cinco pontos</a></li>
+      <li><a href="#perf">Performance</a></li>
+      <li><a href="#limits">Limites</a></li>
+      <li><a href="#next">Próximos passos</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'notes' });</script>
+</body>
+</html>

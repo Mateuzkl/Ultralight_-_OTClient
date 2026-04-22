@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Como Compilar — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Build &amp; Deploy</span> <span>/</span>
+        <span>Como Compilar</span>
+      </div>
+      <h1>Como compilar</h1>
+      <p class="description">
+        Baixar o SDK, apontar o CMake e colocar as DLLs ao lado do executável. É isso.
+      </p>
+    </div>
+
+    <h2 id="step-1">1. Baixar o SDK</h2>
+    <p>
+      Baixe o <strong>Ultralight Free SDK</strong> (Windows x64) em <a href="https://ultralig.ht/" target="_blank">ultralig.ht</a>.
+      Extraia em algum lugar, por exemplo:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge bash">Terminal</span>
+          <span>caminho sugerido</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="bash">C:\ultralight-free-sdk-1.4.0-win-x64\</code></pre>
+    </div>
+
+    <h2 id="step-2">2. Configurar o CMake</h2>
+
+    <p>Aponte o CMake para o SDK:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge bash">Terminal</span>
+          <span>cmake configure</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="bash">cmake -DULTRALIGHT_SDK_PATH="C:/ultralight-free-sdk-1.4.0-win-x64" ..</code></pre>
+    </div>
+
+    <p>
+      Ou, mais prático: extraia o SDK <strong>ao lado</strong> da pasta do cliente. O <code>FindUltralight.cmake</code> vai achar automaticamente via glob <code>../ultralight-free-sdk*/</code>.
+    </p>
+
+    <div class="callout tip">
+      <div class="callout-icon">💡</div>
+      <div class="callout-body">
+        <p class="callout-title">Layout recomendado</p>
+        <p>Manter o SDK como irmão do repositório facilita porque o <code>FindUltralight.cmake</code> tem uma regra de glob <code>${CMAKE_SOURCE_DIR}/../ultralight-free-sdk*/</code> que acha sem precisar passar <code>-D</code>.</p>
+      </div>
+    </div>
+
+    <h2 id="step-3">3. Compilar normalmente</h2>
+    <p>Se o SDK for encontrado, você vai ver no CMake output:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge bash">Terminal</span>
+          <span>esperado</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="bash">-- Ultralight: ENABLED</code></pre>
+    </div>
+
+    <p>
+      Se não encontrou, o output será <code>-- Ultralight: DISABLED (SDK not found)</code> e a feature fica desligada (sem erros).
+    </p>
+
+    <h2 id="step-4">4. DLLs em runtime</h2>
+    <p>
+      As DLLs do SDK precisam estar <strong>ao lado do <code>.exe</code></strong> em tempo de execução:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge bash">Estrutura</span>
+          <span>ao lado do otclient.exe</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="bash">otclient/
+├── otclient.exe
+├── Ultralight.dll
+├── UltralightCore.dll
+├── WebCore.dll
+├── AppCore.dll
+└── resources/          # pasta do SDK
+    ├── cacert.pem      # certificados HTTPS
+    ├── icudtl.dat      # internacionalização
+    └── ...</code></pre>
+    </div>
+
+    <div class="callout warning">
+      <div class="callout-icon">⚠️</div>
+      <div class="callout-body">
+        <p class="callout-title">Esqueceu o resources/?</p>
+        <p>Sem <code>cacert.pem</code>, requests HTTPS falham. Sem <code>icudtl.dat</code>, textos internacionais podem virar <code>???</code>. Sempre copie a pasta inteira.</p>
+      </div>
+    </div>
+
+    <h2 id="full-example">Exemplo completo (build do zero)</h2>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge bash">Terminal</span>
+          <span>passo a passo</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="bash"># 1. Estrutura de pastas (SDK como irmão do clone)
+workspace/
+├── otclient/
+└── ultralight-free-sdk-1.4.0-win-x64/
+
+# 2. Entrar no otclient
+cd otclient
+
+# 3. Gerar projeto (Release)
+mkdir build
+cd build
+cmake .. -A x64
+
+# 4. Compilar
+cmake --build . --config Release
+
+# 5. Copiar DLLs para a pasta do jogo
+cp ../../ultralight-free-sdk-1.4.0-win-x64/bin/*.dll ..
+cp -r ../../ultralight-free-sdk-1.4.0-win-x64/resources ../
+
+# 6. Rodar
+cd ..
+./otclient.exe</code></pre>
+    </div>
+
+    <h2 id="troubleshooting">Troubleshooting</h2>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Sintoma</th><th>Causa provável</th><th>Fix</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>-- Ultralight: DISABLED</code> mesmo com SDK no path</td>
+            <td>Variante de nome do SDK sem match no glob</td>
+            <td>Passe <code>-DULTRALIGHT_SDK_PATH=...</code> explicitamente</td>
+          </tr>
+          <tr>
+            <td>Link error: símbolos <code>ultralight::*</code> não resolvidos</td>
+            <td>Mismatch x86 vs x64</td>
+            <td>Use <code>-A x64</code> no CMake (SDK é x64)</td>
+          </tr>
+          <tr>
+            <td><code>Ultralight.dll</code> não encontrada ao iniciar</td>
+            <td>DLLs não estão ao lado do exe</td>
+            <td>Copie <code>Ultralight.dll</code>, <code>UltralightCore.dll</code>, <code>WebCore.dll</code>, <code>AppCore.dll</code></td>
+          </tr>
+          <tr>
+            <td>HTTPS falha / fonte quadradinhos</td>
+            <td>Falta a pasta <code>resources/</code></td>
+            <td>Copie a pasta inteira do SDK</td>
+          </tr>
+          <tr>
+            <td>Crash ao criar view</td>
+            <td>Resource path não resolvido</td>
+            <td>Verifique <code>ultralight::Config::resource_path_prefix</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#step-1" class="active">1. Baixar o SDK</a></li>
+      <li><a href="#step-2">2. Configurar CMake</a></li>
+      <li><a href="#step-3">3. Compilar</a></li>
+      <li><a href="#step-4">4. DLLs em runtime</a></li>
+      <li><a href="#full-example">Exemplo completo</a></li>
+      <li><a href="#troubleshooting">Troubleshooting</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'build' });</script>
+</body>
+</html>

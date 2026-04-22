@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Usando no Lua — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Bridge &amp; Lua</span> <span>/</span>
+        <span>Usando no Lua</span>
+      </div>
+      <h1>Como usar a partir do Lua</h1>
+      <p class="description">
+        Exemplos práticos de como criar views, trocar dados com JavaScript, usar sprites de item e lidar com inputs.
+      </p>
+    </div>
+
+    <h2 id="init">Inicializar e criar uma view</h2>
+    <p>No <code>init.lua</code> do seu módulo:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>modules/meu_modulo/meu_modulo.lua</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="lua">function init()
+    if not g_ultralight.isInitialized() then
+        g_ultralight.initialize()
+    end
+
+    local W = g_window.getWidth()
+    local H = g_window.getHeight()
+
+    -- Cria uma view chamada "minha_tela" do tamanho da janela
+    g_ultralight.createView("minha_tela", W, H, "/modules/meu_modulo/ui.html")
+    g_ultralight.setViewPosition("minha_tela", 0, 0)
+    g_ultralight.setViewVisible("minha_tela", true)
+    g_ultralight.setViewFocus("minha_tela", true)
+end
+
+function terminate()
+    g_ultralight.removeView("minha_tela")
+end</code></pre>
+    </div>
+
+    <h2 id="lua-to-js">Chamar JavaScript a partir do Lua</h2>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>enviar dados</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="lua">-- Envia dados para a tela web
+g_ultralight.callJSFunction("minha_tela", "onPlayerData",
+    '{"name":"Ash","level":42}')</code></pre>
+    </div>
+
+    <p>No HTML/JS da view, você recebe isso em:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge js">JavaScript</span>
+          <span>modules/meu_modulo/ui.html</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="js">function onPlayerData(jsonStr) {
+    const data = JSON.parse(jsonStr);
+    document.getElementById("name").textContent = data.name;
+}</code></pre>
+    </div>
+
+    <h2 id="js-to-lua">Receber chamadas JavaScript no Lua</h2>
+    <p>
+      O JS chama <code>window.callLuaFunction("modulo.funcao", arg1, arg2, ...)</code>. O C++ intercepta e chama a função Lua pelo caminho informado.
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>init.lua do módulo</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="lua">MeuModulo = {}
+
+function MeuModulo.onBotaoClicar(itemId)
+    print("Item clicado no HTML: " .. itemId)
+end</code></pre>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge js">JavaScript</span>
+          <span>modules/meu_modulo/ui.html</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="js">document.getElementById("btn").onclick = function() {
+    window.callLuaFunction("MeuModulo.onBotaoClicar", this.dataset.id);
+};</code></pre>
+    </div>
+
+    <div class="callout info">
+      <div class="callout-icon">ℹ️</div>
+      <div class="callout-body">
+        <p class="callout-title">Como o path é resolvido</p>
+        <p>O path <code>"MeuModulo.onBotaoClicar"</code> é percorrido no ambiente Lua global: primeiro busca <code>_G.MeuModulo</code>, depois <code>.onBotaoClicar</code>. Você pode aninhar quantos níveis quiser (ex: <code>"UI.Inventory.Items.onClick"</code>).</p>
+      </div>
+    </div>
+
+    <h2 id="sprite-uri">Sprite de item em <code>&lt;img&gt;</code></h2>
+    <p>
+      O utilitário <code>getItemSpriteDataUri</code> retorna uma string <code>data:image/png;base64,...</code> pronta pra usar como <code>src</code> de uma <code>&lt;img&gt;</code>:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>enviar sprite</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="lua">local dataUri = g_ultralight.getItemSpriteDataUri(2160) -- id do item
+g_ultralight.callJSFunction("minha_tela", "setItemIcon", '"' .. dataUri .. '"')</code></pre>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge js">JavaScript</span>
+          <span>receber e renderizar</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="js">function setItemIcon(dataUri) {
+    document.getElementById("item-icon").src = dataUri;
+}</code></pre>
+    </div>
+
+    <div class="callout tip">
+      <div class="callout-icon">💡</div>
+      <div class="callout-body">
+        <p class="callout-title">Por que data URI?</p>
+        <p>O Ultralight não tem acesso ao filesystem de sprites do OTClient. Gerando a imagem como base64 embutida no HTML, você obtém sprites renderizados pelo próprio engine do jogo — fundos transparentes, animações estáticas, tudo certinho.</p>
+      </div>
+    </div>
+
+    <h2 id="patterns">Padrões recomendados</h2>
+
+    <h3>1. Criar uma view uma vez, reutilizar</h3>
+    <p>Ao invés de criar/destruir a view a cada abertura, crie uma vez e controle via <code>setViewVisible</code>:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>pattern — toggle</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="lua">function MeuModulo.toggle()
+    local visible = not g_ultralight.isViewVisible("minha_tela")
+    g_ultralight.setViewVisible("minha_tela", visible)
+    g_ultralight.setViewFocus("minha_tela", visible)
+end</code></pre>
+    </div>
+
+    <h3>2. Serializar dados como JSON</h3>
+    <p>O payload entre Lua ↔ JS é sempre string. Use <code>json.encode</code> (lib padrão do OTClient) para estruturas complexas:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>pattern — JSON</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="lua">local payload = json.encode({
+    name = player:getName(),
+    level = player:getLevel(),
+    inventory = getPlayerItems(),
+})
+g_ultralight.callJSFunction("inventario", "updateState", payload)</code></pre>
+    </div>
+
+    <h3>3. Proteger contra chamadas sem view pronta</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>pattern — guard</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="lua">local function safeCall(view, fn, args)
+    if g_ultralight.isInitialized() and g_ultralight.hasView(view) then
+        g_ultralight.callJSFunction(view, fn, args or "")
+    end
+end</code></pre>
+    </div>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#init" class="active">Inicializar view</a></li>
+      <li><a href="#lua-to-js">Lua → JS</a></li>
+      <li><a href="#js-to-lua">JS → Lua</a></li>
+      <li><a href="#sprite-uri">Sprite data URI</a></li>
+      <li><a href="#patterns">Padrões</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'lua-usage' });</script>
+</body>
+</html>

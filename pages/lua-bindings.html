@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lua Bindings — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Bridge &amp; Lua</span> <span>/</span>
+        <span>Lua Bindings</span>
+      </div>
+      <h1>Lua Bindings — <code>g_ultralight</code></h1>
+      <p class="description">
+        Registro do singleton <code>g_ultralight</code> para uso a partir do Lua. Todos os métodos do manager são expostos como bindings.
+      </p>
+    </div>
+
+    <h2 id="file">6. <code>src/framework/luafunctions.cpp</code> <span class="badge modified">MODIFICADO</span></h2>
+
+    <h3>Guard de compilação</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>luafunctions.cpp · topo</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">#if __has_include(&lt;Ultralight/Ultralight.h&gt;)
+#include &lt;framework/ultralight/ultralightmanager.h&gt;
+#define OTCLIENT_HAS_ULTRALIGHT 1
+#endif</code></pre>
+    </div>
+
+    <h3>Registro do singleton</h3>
+    <p>
+      Todos os bindings são agrupados dentro de um bloco <code>#ifdef OTCLIENT_HAS_ULTRALIGHT</code> — se o SDK não estiver presente, nada é registrado e <code>g_ultralight</code> simplesmente não existe no Lua.
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>luafunctions.cpp · bindings</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">#ifdef OTCLIENT_HAS_ULTRALIGHT
+    g_lua.registerSingletonClass("g_ultralight");
+
+    // Ciclo de vida
+    g_lua.bindSingletonFunction("g_ultralight", "initialize",
+        &amp;UltraLightManager::initialize,     &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "shutdown",
+        &amp;UltraLightManager::shutdown,       &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "isInitialized",
+        &amp;UltraLightManager::isReady,        &amp;g_ultralightManager);
+
+    // Views
+    g_lua.bindSingletonFunction("g_ultralight", "createView",
+        &amp;UltraLightManager::createViewLua,  &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "hasView",
+        &amp;UltraLightManager::hasView,        &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "removeView",
+        &amp;UltraLightManager::removeView,     &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "removeAllViews",
+        &amp;UltraLightManager::removeAllViews, &amp;g_ultralightManager);
+
+    // Conteúdo
+    g_lua.bindSingletonFunction("g_ultralight", "loadHTML",
+        &amp;UltraLightManager::loadHTML,       &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "loadURL",
+        &amp;UltraLightManager::loadURL,        &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "loadFile",
+        &amp;UltraLightManager::loadFile,       &amp;g_ultralightManager);
+
+    // Bridge
+    g_lua.bindSingletonFunction("g_ultralight", "callJSFunction",
+        &amp;UltraLightManager::callJSFunction, &amp;g_ultralightManager);
+
+    // Configuração
+    g_lua.bindSingletonFunction("g_ultralight", "setViewPosition",
+        &amp;UltraLightManager::setViewPosition,     &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "setViewSize",
+        &amp;UltraLightManager::setViewSize,         &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "setViewVisible",
+        &amp;UltraLightManager::setViewVisible,      &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "setViewFocus",
+        &amp;UltraLightManager::setViewFocus,        &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "setViewInputPassthrough",
+        &amp;UltraLightManager::setViewInputPassthrough, &amp;g_ultralightManager);
+
+    // Drag system
+    g_lua.bindSingletonFunction("g_ultralight", "setViewDragForwarding",
+        &amp;UltraLightManager::setViewDragForwarding,   &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "setDragEventLuaFunction",
+        &amp;UltraLightManager::setDragEventLuaFunction, &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "startSharedDrag",
+        &amp;UltraLightManager::startSharedDrag,     &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "endSharedDrag",
+        &amp;UltraLightManager::endSharedDrag,       &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "setSharedDragPayload",
+        &amp;UltraLightManager::setSharedDragPayload,    &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "clearSharedDragPayload",
+        &amp;UltraLightManager::clearSharedDragPayload,  &amp;g_ultralightManager);
+    g_lua.bindSingletonFunction("g_ultralight", "getSharedDragPayload",
+        &amp;UltraLightManager::getSharedDragPayload,    &amp;g_ultralightManager);
+
+    // Utilitário de sprite
+    g_lua.bindSingletonFunction("g_ultralight", "getItemSpriteDataUri",
+        &amp;UltraLightManager::getItemSpriteDataUri,    &amp;g_ultralightManager);
+#endif</code></pre>
+    </div>
+
+    <h2 id="api-table">Referência rápida da API Lua</h2>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Método</th><th>Assinatura</th><th>Uso</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>initialize</code></td><td><code>() → bool</code></td><td>Inicializa o engine</td></tr>
+          <tr><td><code>shutdown</code></td><td><code>() → void</code></td><td>Finaliza e libera recursos</td></tr>
+          <tr><td><code>isInitialized</code></td><td><code>() → bool</code></td><td>Checa se já inicializou</td></tr>
+          <tr><td><code>createView</code></td><td><code>(name, w, h, htmlPath?) → bool</code></td><td>Cria uma view HTML</td></tr>
+          <tr><td><code>hasView</code></td><td><code>(name) → bool</code></td><td>Verifica existência</td></tr>
+          <tr><td><code>removeView</code></td><td><code>(name) → void</code></td><td>Remove uma view</td></tr>
+          <tr><td><code>removeAllViews</code></td><td><code>() → void</code></td><td>Remove todas</td></tr>
+          <tr><td><code>loadHTML</code></td><td><code>(name, html) → void</code></td><td>Carrega HTML inline</td></tr>
+          <tr><td><code>loadURL</code></td><td><code>(name, url) → void</code></td><td>Carrega URL (http/https)</td></tr>
+          <tr><td><code>loadFile</code></td><td><code>(name, path) → void</code></td><td>Carrega arquivo local</td></tr>
+          <tr><td><code>callJSFunction</code></td><td><code>(view, fn, argsJson?) → void</code></td><td>Lua → JavaScript</td></tr>
+          <tr><td><code>setViewPosition</code></td><td><code>(name, x, y)</code></td><td>Posiciona</td></tr>
+          <tr><td><code>setViewSize</code></td><td><code>(name, w, h)</code></td><td>Redimensiona</td></tr>
+          <tr><td><code>setViewVisible</code></td><td><code>(name, bool)</code></td><td>Mostra/esconde</td></tr>
+          <tr><td><code>setViewFocus</code></td><td><code>(name, bool)</code></td><td>Foca (teclado)</td></tr>
+          <tr><td><code>setViewInputPassthrough</code></td><td><code>(name, bool)</code></td><td>View decorativa</td></tr>
+          <tr><td><code>setViewDragForwarding</code></td><td><code>(name, bool)</code></td><td>Drag forwarding</td></tr>
+          <tr><td><code>setDragEventLuaFunction</code></td><td><code>(path)</code></td><td>Callback de drag</td></tr>
+          <tr><td><code>startSharedDrag</code></td><td><code>(view, button)</code></td><td>Inicia drag</td></tr>
+          <tr><td><code>endSharedDrag</code></td><td><code>()</code></td><td>Finaliza drag</td></tr>
+          <tr><td><code>setSharedDragPayload</code></td><td><code>(json)</code></td><td>Payload do drag</td></tr>
+          <tr><td><code>clearSharedDragPayload</code></td><td><code>()</code></td><td>Limpa payload</td></tr>
+          <tr><td><code>getSharedDragPayload</code></td><td><code>() → string</code></td><td>Lê payload</td></tr>
+          <tr><td><code>getItemSpriteDataUri</code></td><td><code>(id) → string</code></td><td>Sprite como data URI</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout tip">
+      <div class="callout-icon">💡</div>
+      <div class="callout-body">
+        <p class="callout-title">Convenção de nomes</p>
+        <p>Note que do lado Lua o método se chama <code>createView</code>, mas internamente o bind aponta para <code>createViewLua</code> — uma overload pensada para chamadas vindas do script (sem retornar <code>RefPtr&lt;View&gt;</code> que o Lua não saberia usar).</p>
+      </div>
+    </div>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#file" class="active">luafunctions.cpp</a></li>
+      <li><a href="#api-table">Referência da API</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'lua-bindings' });</script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>App Integration — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Integração C++</span> <span>/</span>
+        <span>App Integration</span>
+      </div>
+      <h1>GraphicalApplication · Integração</h1>
+      <p class="description">
+        Quatro pontos de hook no loop principal do OTClient: guard de compilação, render, input e shutdown.
+      </p>
+    </div>
+
+    <h2 id="file">5. <code>src/framework/core/graphicalapplication.cpp</code> <span class="badge modified">MODIFICADO</span></h2>
+
+    <p>Três (bem, quatro) pontos de integração no loop principal:</p>
+
+    <h3>a) Guard de compilação no topo</h3>
+    <p>
+      Usa <code>__has_include</code> — se o header do Ultralight está acessível, define a macro e traz o manager; caso contrário, tudo fica invisível para o compilador.
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>graphicalapplication.cpp · topo</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">#if __has_include(&lt;Ultralight/Ultralight.h&gt;)
+#include &lt;framework/ultralight/ultralightmanager.h&gt;
+#define OTCLIENT_HAS_ULTRALIGHT 1
+#endif</code></pre>
+    </div>
+
+    <h3>b) No loop de render (main thread)</h3>
+    <p>Logo após <code>g_drawPool.draw()</code>:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>graphicalapplication.cpp · render loop</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">#ifdef OTCLIENT_HAS_ULTRALIGHT
+    if (UltraLightManager::isInitialized()) {
+        g_ultralightManager.update();
+        g_ultralightManager.render(*g_painter);
+    }
+#endif</code></pre>
+    </div>
+
+    <p>
+      Isso garante que o Ultralight é desenhado <strong>depois</strong> de todo o draw pool do OTClient, ficando sempre por cima.
+    </p>
+
+    <h3>c) No handler de input (<code>inputEvent</code>)</h3>
+    <p>
+      Decide se o evento vai para o OTUI tradicional ou é interceptado pelas views Ultralight. O roteamento é exclusivo — um evento nunca vai para ambos.
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>graphicalapplication.cpp · inputEvent</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">const bool ultralightReady = UltraLightManager::isInitialized()
+                          &amp;&amp; UltraLightManager::hasAnyVisibleView();
+bool ultralightCaptures = false;
+
+if (ultralightReady) {
+    if (isMouseEvent) {
+        // Captura se o mouse está sobre uma view (ou há drag ativo)
+        ultralightCaptures = g_ultralightManager.hasViewAtPosition(x, y)
+                          || g_ultralightManager.hasActiveDrag();
+    } else if (isKeyEvent) {
+        // Captura se alguma view tem foco
+        ultralightCaptures = g_ultralightManager.hasFocusedView();
+    }
+}
+
+if (!ultralightCaptures) {
+    g_ui.inputEvent(event);  // input vai pro sistema OTUI normal
+} else {
+    // Roteia para o UltraLightManager no main thread
+    g_mainDispatcher.addEvent([copy, displayScale] {
+        switch (copy.type) {
+            case Fw::MousePressInputEvent:
+                g_ultralightManager.handleMousePress(x, y, copy.mouseButton);
+                break;
+            case Fw::KeyTextInputEvent:
+                g_ultralightManager.handleKeyPress(copy.keyCode, copy.keyText);
+                break;
+            // ... etc
+        }
+    });
+}</code></pre>
+    </div>
+
+    <div class="callout info">
+      <div class="callout-icon">ℹ️</div>
+      <div class="callout-body">
+        <p class="callout-title">Por que via dispatcher?</p>
+        <p>O <code>g_mainDispatcher.addEvent(...)</code> garante que o input é processado na <strong>main thread</strong> — o Ultralight não é thread-safe para <code>FireMouseEvent</code>/<code>FireKeyEvent</code>.</p>
+      </div>
+    </div>
+
+    <h3>d) No <code>terminate()</code></h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>graphicalapplication.cpp · terminate()</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">#ifdef OTCLIENT_HAS_ULTRALIGHT
+    if (UltraLightManager::isInitialized()) {
+        g_ultralightManager.shutdown();
+    }
+#endif</code></pre>
+    </div>
+
+    <p>
+      Chamado no encerramento do OTClient para liberar o renderer, as views e os recursos do engine de forma limpa.
+    </p>
+
+    <h2 id="diagrama">Fluxo de decisão do input</h2>
+
+    <div class="architecture-diagram" style="margin-top: 24px;">
+      <div class="arch-stack">
+        <div class="arch-layer" style="border-color: var(--accent-blue);">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon" style="background: rgba(96,165,250,0.15); color: var(--accent-blue);">🖱️</div>
+            <div>
+              <div class="arch-layer-title">Evento recebido (mouse/teclado)</div>
+              <div class="arch-layer-desc">inputEvent() do GraphicalApplication</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="arch-arrow">↓</div>
+
+        <div class="arch-layer" style="border-color: var(--accent-purple);">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon" style="background: rgba(167,139,250,0.15); color: var(--accent-purple);">❓</div>
+            <div>
+              <div class="arch-layer-title">Ultralight captura?</div>
+              <div class="arch-layer-desc">isInitialized() && hasAnyVisibleView() && (cursor-over-view || has-focus)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="arch-arrow">↓</div>
+
+        <div class="arch-layer l-bridge">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">✅</div>
+            <div>
+              <div class="arch-layer-title">SIM → g_ultralightManager.handle*</div>
+              <div class="arch-layer-desc">dispatcher · main thread · FireMouseEvent / FireKeyEvent</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">web view</div>
+        </div>
+
+        <div class="arch-layer l-host" style="margin-top: 12px;">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">⬛</div>
+            <div>
+              <div class="arch-layer-title">NÃO → g_ui.inputEvent(event)</div>
+              <div class="arch-layer-desc">sistema OTUI tradicional recebe normalmente</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">OTUI</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#file" class="active">Arquivo</a></li>
+      <li><a href="#diagrama">Fluxo de decisão</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'app' });</script>
+</body>
+</html>

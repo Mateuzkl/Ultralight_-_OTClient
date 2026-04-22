@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ultralight × OTClient 4.0 — Guia de Integração</title>
+<meta name="description" content="Integração completa do engine Ultralight (WebKit) no OTClient 4.0. HTML5 + CSS + JS rodando sobre o cliente Tibia." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-grid"></div>
+    <div class="hero-content">
+      <div class="hero-badge fade-in">
+        <span class="dot"></span>
+        <span>v4.0 · Nova integração web no OTClient</span>
+      </div>
+      <h1 class="fade-in d1">
+        HTML5, CSS & JavaScript<br/>
+        <span class="gradient">direto sobre o OTClient</span>
+      </h1>
+      <p class="lede fade-in d2">
+        Um guia completo sobre como embutir o engine Ultralight (WebKit) no OTClient 4.0.
+        Crie painéis, inventários e telas de login inteiras em HTML — sem tocar em OTUI.
+      </p>
+      <div class="hero-actions fade-in d3">
+        <a href="pages/overview.html" class="btn btn-primary">
+          Ler o Guia
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+        </a>
+        <a href="pages/build.html" class="btn btn-secondary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+          Como Compilar
+        </a>
+      </div>
+
+      <!-- Terminal preview -->
+      <div class="terminal-preview fade-in d4">
+        <div class="terminal-header">
+          <div class="terminal-dots"><span></span><span></span><span></span></div>
+          <div class="terminal-title">modules/meu_modulo/init.lua</div>
+        </div>
+        <div class="terminal-body">
+          <pre><code data-lang="lua">-- Cria uma view HTML de tamanho da janela
+g_ultralight.initialize()
+g_ultralight.createView("pokedex", 1280, 720, "/modules/pokedex/ui.html")
+g_ultralight.setViewVisible("pokedex", true)
+
+-- Envia dados do jogo para o HTML
+g_ultralight.callJSFunction("pokedex", "onPlayerData",
+    '{"name":"Ash","level":42}')</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" data-fade>
+    <div class="section-header">
+      <span class="eyebrow">O que você ganha</span>
+      <h2>Toda a potência do browser,<br/>dentro do seu cliente</h2>
+      <p>Uma camada opcional, leve e isolada do resto do OTClient — se o SDK não estiver presente, o cliente compila e roda normalmente.</p>
+    </div>
+
+    <div class="features-grid">
+      <div class="feature-card" data-fade>
+        <div class="feature-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6"></path><path d="M12 19h8"></path></svg>
+        </div>
+        <h3>HTML5 + CSS + JavaScript</h3>
+        <p>Construa UIs completas com as ferramentas web que você já conhece. Qualquer coisa que rode num browser vira uma janela dentro do jogo.</p>
+      </div>
+
+      <div class="feature-card" data-fade>
+        <div class="feature-icon blue">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+        </div>
+        <h3>Renderização em Overlay</h3>
+        <p>As views são renderizadas <strong>depois</strong> de todo o draw pool do OTClient, ficando sempre por cima — com fundo transparente nativo.</p>
+      </div>
+
+      <div class="feature-card" data-fade>
+        <div class="feature-icon cyan">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+        </div>
+        <h3>Bridge JS ↔ Lua</h3>
+        <p>Chame funções Lua direto do JavaScript com <code>window.callLuaFunction</code>. Sem threading complexo, sem WebSockets — simples e eficaz.</p>
+      </div>
+
+      <div class="feature-card" data-fade>
+        <div class="feature-icon green">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+        </div>
+        <h3>100% Opcional</h3>
+        <p>Se o SDK do Ultralight não estiver presente, o CMake desabilita a feature silenciosamente. Zero impacto em builds vanilla.</p>
+      </div>
+
+      <div class="feature-card" data-fade>
+        <div class="feature-icon amber">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+        </div>
+        <h3>Sprites em &lt;img&gt;</h3>
+        <p>Utilitário <code>getItemSpriteDataUri(id)</code> converte sprites de item em data URI — use diretamente no HTML como imagem.</p>
+      </div>
+
+      <div class="feature-card" data-fade>
+        <div class="feature-icon rose">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-14 9V3z"></path></svg>
+        </div>
+        <h3>Drag & Drop nativo</h3>
+        <p>Sistema de drag compartilhado entre views Ultralight — com payload JSON customizável para mover itens entre janelas web.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section class="section" data-fade style="background: var(--bg-secondary); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);">
+    <div class="section-header">
+      <span class="eyebrow">Arquitetura</span>
+      <h2>Como as peças se encaixam</h2>
+      <p>O Ultralight renderiza HTML numa textura (BitmapSurface). O OTClient lê essa textura e desenha sobre a tela via OpenGL.</p>
+    </div>
+
+    <div class="architecture-diagram">
+      <div class="arch-stack">
+        <div class="arch-layer l-web">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            </div>
+            <div>
+              <div class="arch-layer-title">Sua UI Web</div>
+              <div class="arch-layer-desc">HTML · CSS · JavaScript — sem OTUI</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">modules/*.html</div>
+        </div>
+
+        <div class="arch-arrow">↓</div>
+
+        <div class="arch-layer l-engine">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+            </div>
+            <div>
+              <div class="arch-layer-title">Ultralight Engine</div>
+              <div class="arch-layer-desc">WebKit embeddable — renderiza em BitmapSurface (CPU)</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">Ultralight 1.4</div>
+        </div>
+
+        <div class="arch-arrow">↓</div>
+
+        <div class="arch-layer l-bridge">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+            </div>
+            <div>
+              <div class="arch-layer-title">UltraLightManager</div>
+              <div class="arch-layer-desc">Views, input routing, JS↔Lua bridge, drag system</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">C++ singleton</div>
+        </div>
+
+        <div class="arch-arrow">↓</div>
+
+        <div class="arch-layer l-render">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+            </div>
+            <div>
+              <div class="arch-layer-title">Conversão BGRA → RGBA</div>
+              <div class="arch-layer-desc">Pixel-por-pixel com dirty bounds · upload para textura OpenGL</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">Painter</div>
+        </div>
+
+        <div class="arch-arrow">↓</div>
+
+        <div class="arch-layer l-host">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+            </div>
+            <div>
+              <div class="arch-layer-title">OTClient 4.0</div>
+              <div class="arch-layer-desc">GraphicalApplication · Input dispatch · OpenGL</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">nativo</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat">
+        <div class="stat-value">6</div>
+        <div class="stat-label">arquivos tocados</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">0</div>
+        <div class="stat-label">breaking changes</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">22</div>
+        <div class="stat-label">bindings Lua</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">100%</div>
+        <div class="stat-label">opcional</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section" data-fade>
+    <div class="cta">
+      <div class="cta-content">
+        <span class="eyebrow">Pronto para começar?</span>
+        <h2>A parte difícil já está feita.<br/>Agora é só escrever HTML.</h2>
+        <p>Este guia cobre cada arquivo modificado, cada função do manager, e como consumir tudo a partir do Lua. O resto — as telas, o CSS, o JS — é com você.</p>
+        <div class="hero-actions" style="margin-bottom: 0;">
+          <a href="pages/overview.html" class="btn btn-primary">Começar pelo overview</a>
+          <a href="pages/lua-usage.html" class="btn btn-secondary">Ir direto pra Lua API</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="js/shared.js"></script>
+<script src="js/app.js"></script>
+<script>mountLayout({ activeKey: 'index', includeSidebar: false, includeTOC: false });</script>
+</body>
+</html>

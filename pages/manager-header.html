@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Manager Header — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Integração C++</span> <span>/</span>
+        <span>Manager Header</span>
+      </div>
+      <h1>UltraLightManager — Header</h1>
+      <p class="description">
+        O header do singleton que orquestra tudo: views, input, bridge JS↔Lua, drag system e utilitários de sprite.
+      </p>
+    </div>
+
+    <h2 id="file">3. <code>src/framework/ultralight/ultralightmanager.h</code> <span class="badge new">NOVO</span></h2>
+
+    <p>A estrutura principal está agrupada por responsabilidade — ciclo de vida, views, input, configuração, bridge, drag e utilitários. Tudo exposto via um singleton com helpers estáticos.</p>
+
+    <h3>Ciclo de vida</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.h</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">class UltraLightManager {
+public:
+    // Ciclo de vida
+    bool initialize();
+    void shutdown();
+
+    // Loop principal (chamar todo frame)
+    void update();
+    void render(Painter&amp; painter);</code></pre>
+    </div>
+
+    <h3>Gerenciamento de views</h3>
+    <p>Cada "janela" HTML é uma <em>view</em> identificada por nome. Múltiplas views podem coexistir.</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.h</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">    // Gerenciamento de views (cada "janela" HTML é uma view)
+    bool createViewLua(const std::string&amp; name, int width, int height,
+                       const std::string&amp; html_path = "");
+    bool hasView(const std::string&amp; name) const;
+    void removeView(const std::string&amp; name);
+    void removeAllViews();
+
+    // Carregamento de conteúdo
+    void loadHTML(const std::string&amp; view_name, const std::string&amp; html);
+    void loadURL(const std::string&amp; view_name, const std::string&amp; url);
+    void loadFile(const std::string&amp; view_name, const std::string&amp; file_path);</code></pre>
+    </div>
+
+    <h3>Eventos de entrada (mouse e teclado)</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.h</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">    void handleMouseMove(int x, int y);
+    void handleMousePress(int x, int y, int button);
+    void handleMouseRelease(int x, int y, int button);
+    void handleMouseWheel(int x, int y, int delta);
+    void handleKeyPress(int key_code, const std::string&amp; text);
+    void handleKeyRelease(int key_code);</code></pre>
+    </div>
+
+    <h3>Configuração de views</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.h</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">    void setViewPosition(const std::string&amp; name, int x, int y);
+    void setViewSize(const std::string&amp; name, int width, int height);
+    void setViewVisible(const std::string&amp; name, bool visible);
+    void setViewFocus(const std::string&amp; name, bool focused);
+    void setViewInputPassthrough(const std::string&amp; name, bool passthrough);</code></pre>
+    </div>
+
+    <div class="callout tip">
+      <div class="callout-icon">💡</div>
+      <div class="callout-body">
+        <p class="callout-title">setViewInputPassthrough</p>
+        <p>Quando ativado, a view é renderizada mas <strong>não captura input</strong> — útil para overlays puramente decorativos (HUDs, notificações, overlays de efeito) que ficam por cima da cena sem roubar os cliques.</p>
+      </div>
+    </div>
+
+    <h3>Bridge JS → Lua</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.h</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">    void callJSFunction(const std::string&amp; view_name,
+                        const std::string&amp; function_name,
+                        const std::string&amp; args_json = "");
+    bool dispatchLuaFunction(const std::string&amp; functionPath,
+                             const std::vector&lt;std::string&gt;&amp; args);</code></pre>
+    </div>
+
+    <h3>Drag &amp; drop entre views</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.h</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">    void setViewDragForwarding(const std::string&amp; name, bool enabled);
+    void setDragEventLuaFunction(const std::string&amp; function_path);
+    void startSharedDrag(const std::string&amp; view_name, int button);
+    void endSharedDrag();
+    void setSharedDragPayload(const std::string&amp; payload_json);
+    void clearSharedDragPayload();
+    std::string getSharedDragPayload() const;</code></pre>
+    </div>
+
+    <h3>Utilitário de sprite</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.h</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">    // Retorna sprite de item como data URI
+    // (para usar em &lt;img src="..."&gt; no HTML)
+    std::string getItemSpriteDataUri(int item_id) const;</code></pre>
+    </div>
+
+    <h3>Helpers estáticos &amp; macro</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.h</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">    static UltraLightManager&amp; getInstance();
+    static bool isInitialized();
+    static bool hasAnyVisibleView();
+};
+
+#define g_ultralightManager UltraLightManager::getInstance()</code></pre>
+    </div>
+
+    <p>
+      A macro <code>g_ultralightManager</code> (padrão do OTClient) permite acesso direto ao singleton em qualquer tradução, tipo <code>g_ultralightManager.render(...)</code>.
+    </p>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#file" class="active">ultralightmanager.h</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'header' });</script>
+</body>
+</html>

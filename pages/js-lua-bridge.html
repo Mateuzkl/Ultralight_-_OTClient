@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bridge JS ↔ Lua — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Bridge &amp; Lua</span> <span>/</span>
+        <span>Bridge JS ↔ Lua</span>
+      </div>
+      <h1>Bridge JS ↔ Lua em detalhes</h1>
+      <p class="description">
+        Como dois mundos tão diferentes (JavaScript do WebKit e Lua do OTClient) conseguem se falar — sem threading complexo, sem WebSockets.
+      </p>
+    </div>
+
+    <h2 id="visao">Visão geral</h2>
+    <p>
+      A bridge tem duas direções totalmente distintas. Uma usa um "hack" elegante do próprio WebKit; a outra usa a API pública do Ultralight.
+    </p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Direção</th><th>Mecanismo</th><th>Entry point C++</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Lua → JS</strong></td>
+            <td><code>view-&gt;EvaluateScript()</code> (API oficial)</td>
+            <td><code>callJSFunction()</code></td>
+          </tr>
+          <tr>
+            <td><strong>JS → Lua</strong></td>
+            <td><code>document.title</code> ou <code>window.location.hash</code> com prefixo mágico</td>
+            <td><code>OnChangeTitle</code> / <code>OnChangeURL</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="lua-js">Lua → JS — direto</h2>
+    <p>
+      A direção mais simples. O manager monta um snippet de JavaScript e executa dentro do contexto da view:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>callJSFunction (simplificado)</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">void UltraLightManager::callJSFunction(const std::string&amp; view_name,
+                                       const std::string&amp; function_name,
+                                       const std::string&amp; args_json) {
+    auto view = views_[view_name];
+    std::string script = function_name + "(" + args_json + ");";
+    view-&gt;EvaluateScript(String(script.c_str()));
+}</code></pre>
+    </div>
+
+    <p>
+      A string <code>args_json</code> é literalmente injetada como argumentos. Por isso, se você quer passar uma string, ela precisa vir com aspas: <code>'"Ash"'</code>, não <code>"Ash"</code>.
+    </p>
+
+    <h2 id="js-lua">JS → Lua — via title</h2>
+    <p>
+      O canal reverso é mais interessante. Quando o DOM fica pronto (<code>OnDOMReady</code>), o manager injeta automaticamente essa função no <code>window</code>:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge js">JavaScript</span>
+          <span>injetado automaticamente</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="js">window.callLuaFunction = function(functionPath /*, arg1, arg2, ...*/) {
+    var payload = functionPath;
+    for (var i = 1; i &lt; arguments.length; i++) {
+        payload += '|' + encodeURIComponent(String(arguments[i]));
+    }
+    // Usa document.title como canal de comunicação
+    // (o C++ intercepta via OnChangeTitle)
+    document.title = '__otc_lua__' + payload;
+    return true;
+};</code></pre>
+    </div>
+
+    <p>
+      Do lado C++, a classe <code>UltraViewBridge</code> implementa <code>ViewListener</code> e detecta o prefixo mágico:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>UltraViewBridge::OnChangeTitle</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">void UltraViewBridge::OnChangeTitle(View* caller, const String&amp; title) {
+    std::string t = title.utf8().data();
+    const std::string prefix = "__otc_lua__";
+    if (t.rfind(prefix, 0) != 0) return;   // não é para nós
+
+    // Payload: "functionPath|arg1|arg2|..."
+    std::string payload = t.substr(prefix.size());
+
+    auto parts = split(payload, '|');
+    std::string functionPath = parts[0];
+    std::vector&lt;std::string&gt; args(parts.begin() + 1, parts.end());
+
+    // URL-decode cada argumento e despacha
+    for (auto&amp; a : args) a = urlDecode(a);
+    g_ultralightManager.dispatchLuaFunction(functionPath, args);
+}</code></pre>
+    </div>
+
+    <div class="callout tip">
+      <div class="callout-icon">💡</div>
+      <div class="callout-body">
+        <p class="callout-title">Por que <code>document.title</code>?</p>
+        <p>Alterar <code>document.title</code> é <strong>síncrono</strong> no JS e dispara o callback <code>OnChangeTitle</code> do C++ <strong>no mesmo tick</strong>. Não há threading, não há async/await, não há roundtrip de rede — é a forma mais barata de sinalizar do DOM para o host. O mesmo vale para <code>window.location.hash</code>.</p>
+      </div>
+    </div>
+
+    <h2 id="dispatch">Dispatch no Lua</h2>
+    <p>
+      O <code>dispatchLuaFunction</code> usa o sistema de <code>g_lua</code> do OTClient para resolver o path no ambiente global:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>dispatchLuaFunction (pseudo)</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">bool UltraLightManager::dispatchLuaFunction(
+    const std::string&amp; functionPath,
+    const std::vector&lt;std::string&gt;&amp; args)
+{
+    auto parts = split(functionPath, '.');
+
+    // Resolve: _G[parts[0]][parts[1]]...[parts[n]]
+    g_lua.getGlobal(parts[0]);
+    for (int i = 1; i &lt; parts.size(); i++) {
+        g_lua.getField(parts[i], -1);
+    }
+
+    if (!g_lua.isFunction(-1)) {
+        g_logger.warning("dispatchLuaFunction: not a function: " + functionPath);
+        g_lua.pop(1);
+        return false;
+    }
+
+    // Empilha os args como strings
+    for (const auto&amp; a : args) g_lua.pushString(a);
+
+    // Chamada protegida
+    g_lua.protectedCall(args.size(), 0);
+    return true;
+}</code></pre>
+    </div>
+
+    <h2 id="limitacoes">Limitações conhecidas</h2>
+
+    <ul>
+      <li><strong>Argumentos são sempre strings.</strong> Se precisar de objetos ricos, serialize como JSON e decodifique no lado Lua (<code>json.decode</code>).</li>
+      <li><strong>Sem retorno síncrono.</strong> JS → Lua é one-way. Para obter dados de volta, o Lua precisa chamar uma função JS de callback.</li>
+      <li><strong>Um canal por view.</strong> Como usa <code>document.title</code>, chamadas muito rápidas podem sobrepor — use <code>requestAnimationFrame</code> ou debounce no lado JS se necessário.</li>
+      <li><strong>Tamanho do payload.</strong> Títulos absurdamente longos podem ser truncados por alguns browsers internos. Mantenha payloads razoáveis (&lt; 2KB é seguro).</li>
+    </ul>
+
+    <h2 id="exemplo-completo">Exemplo completo — clique que manda JSON</h2>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge js">JavaScript</span>
+          <span>ui.html</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="js">function tradeItem(itemId, qty, targetPlayer) {
+    const payload = JSON.stringify({ itemId, qty, targetPlayer });
+    window.callLuaFunction("TradeUI.onOffer", payload);
+}
+
+// chamada no clique
+document.querySelector("#btn-offer").addEventListener("click", () =&gt; {
+    tradeItem(2160, 5, "Ash");
+});</code></pre>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>tradeui.lua</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="lua">TradeUI = {}
+
+function TradeUI.onOffer(jsonStr)
+    local data = json.decode(jsonStr)
+    print(string.format("Oferta: %d x item %d -> %s",
+        data.qty, data.itemId, data.targetPlayer))
+
+    -- Envia de volta uma confirmação via JS
+    g_ultralight.callJSFunction("trade", "showConfirmation",
+        json.encode({ status = "sent" }))
+end</code></pre>
+    </div>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#visao" class="active">Visão geral</a></li>
+      <li><a href="#lua-js">Lua → JS</a></li>
+      <li><a href="#js-lua">JS → Lua</a></li>
+      <li><a href="#dispatch">Dispatch no Lua</a></li>
+      <li><a href="#limitacoes">Limitações</a></li>
+      <li><a href="#exemplo-completo">Exemplo completo</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'bridge' });</script>
+</body>
+</html>

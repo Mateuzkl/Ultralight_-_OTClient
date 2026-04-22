@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Resumo dos Arquivos — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Build &amp; Deploy</span> <span>/</span>
+        <span>Resumo dos Arquivos</span>
+      </div>
+      <h1>Resumo dos Arquivos</h1>
+      <p class="description">
+        Seis arquivos no total — dois modificados, quatro novos. Tudo isolado num namespace próprio (<code>framework/ultralight/</code>).
+      </p>
+    </div>
+
+    <h2 id="table">Todos os arquivos de uma vez</h2>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Arquivo</th>
+            <th>Status</th>
+            <th>O que mudou</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>cmake/FindUltralight.cmake</code></td>
+            <td><span class="badge new">Novo</span></td>
+            <td>Módulo CMake para localizar o SDK</td>
+          </tr>
+          <tr>
+            <td><code>src/CMakeLists.txt</code></td>
+            <td><span class="badge modified">Modificado</span></td>
+            <td><code>find_package</code>, source file, includes e libs</td>
+          </tr>
+          <tr>
+            <td><code>src/framework/ultralight/ultralightmanager.h</code></td>
+            <td><span class="badge new">Novo</span></td>
+            <td>Header do manager</td>
+          </tr>
+          <tr>
+            <td><code>src/framework/ultralight/ultralightmanager.cpp</code></td>
+            <td><span class="badge new">Novo</span></td>
+            <td>Implementação completa (init, render, input, bridge JS↔Lua)</td>
+          </tr>
+          <tr>
+            <td><code>src/framework/core/graphicalapplication.cpp</code></td>
+            <td><span class="badge modified">Modificado</span></td>
+            <td>Hook no loop de render e no handler de input</td>
+          </tr>
+          <tr>
+            <td><code>src/framework/luafunctions.cpp</code></td>
+            <td><span class="badge modified">Modificado</span></td>
+            <td>Registro do singleton <code>g_ultralight</code> no Lua</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="tree">Árvore visual</h2>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge bash">Estrutura</span>
+          <span>otclient/</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="bash">otclient/
+├── cmake/
+│   └── FindUltralight.cmake                         [NOVO]
+├── src/
+│   ├── CMakeLists.txt                               [MOD]
+│   ├── framework/
+│   │   ├── core/
+│   │   │   └── graphicalapplication.cpp             [MOD]
+│   │   ├── ultralight/
+│   │   │   ├── ultralightmanager.h                  [NOVO]
+│   │   │   └── ultralightmanager.cpp                [NOVO]
+│   │   └── luafunctions.cpp                         [MOD]
+│   └── ...
+└── modules/
+    └── meu_modulo/                                  [seu módulo]
+        ├── meu_modulo.lua
+        └── ui.html</code></pre>
+    </div>
+
+    <h2 id="stats">Estatísticas da mudança</h2>
+
+    <div class="stats-row" style="margin-top: 32px;">
+      <div class="stat">
+        <div class="stat-value">4</div>
+        <div class="stat-label">arquivos novos</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">3</div>
+        <div class="stat-label">arquivos modificados</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">1</div>
+        <div class="stat-label">namespace isolado</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">0</div>
+        <div class="stat-label">breaking changes</div>
+      </div>
+    </div>
+
+    <div class="callout success">
+      <div class="callout-icon">✅</div>
+      <div class="callout-body">
+        <p class="callout-title">Superfície mínima</p>
+        <p>A integração toca em apenas <strong>3 arquivos existentes</strong>. Todos os outros 4 são arquivos novos isolados em <code>framework/ultralight/</code> e <code>cmake/</code>. Fácil de auditar, fácil de fazer cherry-pick, fácil de reverter.</p>
+      </div>
+    </div>
+
+    <h2 id="review-checklist">Checklist para quem vai revisar o PR</h2>
+
+    <ul>
+      <li>✅ Todas as inclusões do header protegidas por <code>#if __has_include(&lt;Ultralight/Ultralight.h&gt;)</code>?</li>
+      <li>✅ <code>find_package(Ultralight QUIET)</code> para não quebrar builds sem o SDK?</li>
+      <li>✅ Usos do manager guardados por <code>#ifdef OTCLIENT_HAS_ULTRALIGHT</code>?</li>
+      <li>✅ <code>is_accelerated = false</code> para evitar conflito com o GL context?</li>
+      <li>✅ Render do Ultralight depois de <code>g_drawPool.draw()</code>?</li>
+      <li>✅ Input roteado via <code>g_mainDispatcher.addEvent(...)</code>?</li>
+      <li>✅ <code>shutdown()</code> chamado no <code>terminate()</code>?</li>
+      <li>✅ <code>removeAllViews()</code> implementado (não vaza handles)?</li>
+      <li>✅ Bindings Lua dentro do <code>#ifdef</code>?</li>
+    </ul>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#table" class="active">Tabela</a></li>
+      <li><a href="#tree">Árvore visual</a></li>
+      <li><a href="#stats">Estatísticas</a></li>
+      <li><a href="#review-checklist">Checklist de review</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'summary' });</script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Manager Implementação — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Integração C++</span> <span>/</span>
+        <span>Manager Implementação</span>
+      </div>
+      <h1>Manager — Implementação</h1>
+      <p class="description">
+        O coração da integração. Inicialização, criação de views, render path CPU, bridge e roteamento de input.
+      </p>
+    </div>
+
+    <h2 id="file">4. <code>src/framework/ultralight/ultralightmanager.cpp</code> <span class="badge new">NOVO</span></h2>
+
+    <h2 id="init">Inicialização</h2>
+    <p>
+      O <code>initialize()</code> faz três coisas essenciais: detectar onde estão os recursos do SDK, configurar a plataforma do Ultralight e criar o Renderer.
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.cpp · initialize()</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">bool UltraLightManager::initialize() {
+    ultralight::Config config;
+
+    // Detecta automaticamente onde estão os recursos do SDK
+    // (cacert.pem, icudtl.dat, etc.) percorrendo candidatos ao redor do binário
+    const auto ultralightBaseDir = detectUltralightBaseDir();
+    if (!ultralightBaseDir.empty()) {
+        config.resource_path_prefix = "resources/";
+        config.cache_path = String((ultralightBaseDir + "/cache/ultralight").c_str());
+    }
+
+    auto&amp; platform = ultralight::Platform::instance();
+    platform.set_config(config);
+    platform.set_font_loader(ultralight::GetPlatformFontLoader());
+    platform.set_file_system(ultralight::GetPlatformFileSystem(...));
+    platform.set_logger(ultralight::GetDefaultLogger(...));
+
+    renderer_ = Renderer::Create();
+    is_initialized_ = true;
+    return true;
+}</code></pre>
+    </div>
+
+    <div class="callout info">
+      <div class="callout-icon">ℹ️</div>
+      <div class="callout-body">
+        <p class="callout-title">Detecção de recursos</p>
+        <p>A função <code>detectUltralightBaseDir()</code> procura a pasta <code>resources/</code> em caminhos relativos ao binário. Se não encontrar, o Ultralight usa defaults — mas pode faltar HTTPS (cacert.pem) e fontes internacionais (icudtl.dat).</p>
+      </div>
+    </div>
+
+    <h2 id="create-view">Criação de view</h2>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.cpp · createView()</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">RefPtr&lt;View&gt; UltraLightManager::createView(
+    const std::string&amp; name, int width, int height,
+    const std::string&amp; html_path)
+{
+    ViewConfig view_config;
+    view_config.is_accelerated = false;  // CPU renderer (BitmapSurface)
+    view_config.is_transparent = true;   // fundo transparente = overlay perfeito
+
+    auto view = renderer_-&gt;CreateView(width, height, view_config, nullptr);
+
+    views_[name] = view;
+    view_positions_[name] = { 0, 0 };
+    view_visibility_[name] = true;
+
+    setupJSBindings(view);  // injeta bridge JS→Lua no OnDOMReady
+
+    if (!html_path.empty())
+        loadFile(name, html_path);
+
+    return view;
+}</code></pre>
+    </div>
+
+    <div class="callout tip">
+      <div class="callout-icon">💡</div>
+      <div class="callout-body">
+        <p class="callout-title">Duas flags-chave</p>
+        <p><code>is_accelerated = false</code> → usa CPU renderer (evita conflito com o GL context do OTClient).<br/><code>is_transparent = true</code> → fundo transparente, transformando a view em overlay perfeito sobre a cena.</p>
+      </div>
+    </div>
+
+    <h2 id="render">Renderização (CPU path)</h2>
+    <p>
+      O Ultralight usa um <code>BitmapSurface</code>. A cada frame, verificamos se há pixels sujos e fazemos upload para uma textura OTClient:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>ultralightmanager.cpp · render()</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">void UltraLightManager::render(Painter&amp; painter) {
+    renderer_-&gt;Render();
+
+    // Limpa estado do painter para não herdar clip/transform da cena
+    painter.resetClipRect();
+    painter.resetTransformMatrix();
+    painter.setCompositionMode(CompositionMode::NORMAL);
+    painter.setOpacity(1.0f);
+    painter.setColor(Color::white);
+
+    for (auto&amp; [name, view] : views_) {
+        if (!view_visibility_[name]) continue;
+
+        auto* bitmapSurface = static_cast&lt;ultralight::BitmapSurface*&gt;(view-&gt;surface());
+        auto bitmap = bitmapSurface-&gt;bitmap();
+
+        // Converte BGRA (formato interno do Ultralight) → RGBA (esperado pelo OTClient)
+        // e faz upload para a textura OpenGL via texture->updatePixels(...)
+
+        CoordsBuffer quad;
+        quad.addRect(RectF(x, y, width, height), RectF(0, 0, width, height));
+        painter.setTexture(texture);
+        painter.drawCoords(quad, DrawMode::TRIANGLES);
+    }
+}</code></pre>
+    </div>
+
+    <div class="callout warning">
+      <div class="callout-icon">⚠️</div>
+      <div class="callout-body">
+        <p class="callout-title">Detalhe importante — BGRA vs RGBA</p>
+        <p>O Ultralight produz <code>BGRA8</code>. O OTClient espera <code>RGBA</code>. A conversão é feita manualmente <strong>pixel a pixel</strong> no loop de render. Há também um workaround para o quirk do bitmap path onde pixels coloridos podem chegar com <code>alpha=0</code> — nesses casos o alpha é forçado para 255.</p>
+      </div>
+    </div>
+
+    <h2 id="bridge">Bridge JavaScript → Lua</h2>
+    <p>
+      Quando o DOM estiver pronto, o manager injeta automaticamente uma função <code>window.callLuaFunction</code> no JavaScript de cada view:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge js">JS</span>
+          <span>injetado em OnDOMReady</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="js">window.callLuaFunction = function(functionPath /*, arg1, arg2, ...*/) {
+    var payload = functionPath;
+    for (var i = 1; i &lt; arguments.length; i++) {
+        payload += '|' + encodeURIComponent(String(arguments[i]));
+    }
+    // Usa document.title ou window.location.hash como canal de comunicação
+    // (o C++ intercepta via OnChangeTitle / OnChangeURL)
+    document.title = '__otc_lua__' + payload;
+    return true;
+};</code></pre>
+    </div>
+
+    <p>
+      Do lado C++ (<code>UltraViewBridge::OnChangeTitle</code> / <code>OnChangeURL</code>), o payload é decodificado e <code>UltraLightManager::dispatchLuaFunction</code> é chamado, que percorre o caminho <code>"modulo.funcao"</code> e chama a função Lua correspondente.
+    </p>
+
+    <p>
+      Direção inversa (Lua → JS) usa <code>callJSFunction</code>, que chama <code>view-&gt;EvaluateScript(...)</code>.
+    </p>
+
+    <h2 id="input-routing">Roteamento de input</h2>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>graphicalapplication.cpp (trecho)</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">// Dentro de graphicalapplication.cpp
+// O input só é interceptado quando:
+// - É evento de mouse E o cursor está sobre uma view visível, OU
+// - É evento de teclado E alguma view está com foco
+
+void UltraLightManager::handleMousePress(int x, int y, int button) {
+    // Encontra a view na posição (x, y) e dispara FireMouseEvent
+    // A view clicada se torna a "focused view" para eventos de teclado
+}</code></pre>
+    </div>
+
+    <p>
+      O mapeamento de teclas OTClient → virtual key codes do Ultralight está em <code>toUltralightVirtualKeyCode()</code>.
+    </p>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#file" class="active">Arquivo</a></li>
+      <li><a href="#init">Inicialização</a></li>
+      <li><a href="#create-view">Criação de view</a></li>
+      <li><a href="#render">Renderização</a></li>
+      <li><a href="#bridge">Bridge JS→Lua</a></li>
+      <li><a href="#input-routing">Roteamento de input</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'impl' });</script>
+</body>
+</html>

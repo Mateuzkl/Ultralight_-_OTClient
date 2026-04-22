@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Arquitetura — Ultralight × OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Introdução</span> <span>/</span>
+        <span>Arquitetura</span>
+      </div>
+      <h1>Arquitetura da integração</h1>
+      <p class="description">
+        Entenda como o Ultralight se encaixa no loop do OTClient — do render ao input routing, passando pela bridge JS ↔ Lua.
+      </p>
+    </div>
+
+    <h2 id="camadas">Camadas</h2>
+    <p>A integração é organizada em 5 camadas, de cima para baixo:</p>
+
+    <div class="architecture-diagram" style="margin: 32px 0;">
+      <div class="arch-stack">
+        <div class="arch-layer l-web">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">🌐</div>
+            <div>
+              <div class="arch-layer-title">1. Sua UI Web</div>
+              <div class="arch-layer-desc">HTML · CSS · JS que você escreve em <code>/modules/*.html</code></div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">user-land</div>
+        </div>
+        <div class="arch-arrow">↕</div>
+        <div class="arch-layer l-engine">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">⚙️</div>
+            <div>
+              <div class="arch-layer-title">2. Ultralight Engine</div>
+              <div class="arch-layer-desc">Renderer + View + BitmapSurface (CPU path)</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">SDK</div>
+        </div>
+        <div class="arch-arrow">↕</div>
+        <div class="arch-layer l-bridge">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">🔌</div>
+            <div>
+              <div class="arch-layer-title">3. UltraLightManager</div>
+              <div class="arch-layer-desc">Singleton C++ — views, input, bridge, drag</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">framework/ultralight</div>
+        </div>
+        <div class="arch-arrow">↕</div>
+        <div class="arch-layer l-render">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">🎨</div>
+            <div>
+              <div class="arch-layer-title">4. Painter (OTClient)</div>
+              <div class="arch-layer-desc">BGRA→RGBA · upload de textura · desenho de quad</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">OpenGL</div>
+        </div>
+        <div class="arch-arrow">↕</div>
+        <div class="arch-layer l-host">
+          <div class="arch-layer-main">
+            <div class="arch-layer-icon">🖥️</div>
+            <div>
+              <div class="arch-layer-title">5. GraphicalApplication</div>
+              <div class="arch-layer-desc">Main loop · input dispatch · render pipeline</div>
+            </div>
+          </div>
+          <div class="arch-layer-tech">core</div>
+        </div>
+      </div>
+    </div>
+
+    <h2 id="loop">Loop principal — passo a passo</h2>
+    <p>Cada frame do OTClient, logo após <code>g_drawPool.draw()</code>:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>graphicalapplication.cpp · render loop</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">#ifdef OTCLIENT_HAS_ULTRALIGHT
+    if (UltraLightManager::isInitialized()) {
+        g_ultralightManager.update();           // tick do Ultralight
+        g_ultralightManager.render(*g_painter); // desenha views sobre a cena
+    }
+#endif</code></pre>
+    </div>
+
+    <p>
+      Isso garante que o Ultralight é desenhado <strong>depois</strong> de toda a cena do OTClient, ficando sempre por cima — efeito overlay.
+    </p>
+
+    <h2 id="input">Roteamento de input — exclusivo</h2>
+    <p>
+      O input é <strong>exclusivo</strong>: ou o evento vai para o Ultralight, ou para o OTUI — nunca os dois ao mesmo tempo. Regras de captura:
+    </p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Tipo de evento</th><th>Captura pelo Ultralight quando...</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Mouse</td>
+            <td>O cursor está sobre uma view visível <em>ou</em> há drag ativo</td>
+          </tr>
+          <tr>
+            <td>Teclado</td>
+            <td>Alguma view tem foco (<code>setViewFocus</code>)</td>
+          </tr>
+          <tr>
+            <td>Scroll</td>
+            <td>O cursor está sobre uma view visível</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warning">
+      <div class="callout-icon">⚠️</div>
+      <div class="callout-body">
+        <p class="callout-title">Input é dispatch no main thread</p>
+        <p>Os eventos são roteados via <code>g_mainDispatcher.addEvent(...)</code> para garantir que só toquem no Ultralight na thread principal — o engine não é thread-safe para input externo.</p>
+      </div>
+    </div>
+
+    <h2 id="bridge-fluxo">Fluxo da bridge JS ↔ Lua</h2>
+    <p>
+      A comunicação usa um truque elegante: o JavaScript altera <code>document.title</code> com um prefixo especial, e o C++ intercepta via <code>OnChangeTitle</code>.
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge js">JS</span>
+          <span>injetado no OnDOMReady</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="js">window.callLuaFunction = function(functionPath /*, arg1, arg2, ... */) {
+    var payload = functionPath;
+    for (var i = 1; i &lt; arguments.length; i++) {
+        payload += '|' + encodeURIComponent(String(arguments[i]));
+    }
+    document.title = '__otc_lua__' + payload;
+    return true;
+};</code></pre>
+    </div>
+
+    <p>
+      Do lado C++, o <code>UltraViewBridge::OnChangeTitle</code> detecta o prefixo <code>__otc_lua__</code>, decodifica o payload e chama <code>UltraLightManager::dispatchLuaFunction()</code>, que percorre o caminho <code>"modulo.funcao"</code> e invoca a função Lua correspondente.
+    </p>
+
+    <p>A direção inversa (Lua → JS) é direta:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cpp">C++</span>
+          <span>UltraLightManager::callJSFunction</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cpp">void UltraLightManager::callJSFunction(const std::string&amp; view_name,
+                                       const std::string&amp; function_name,
+                                       const std::string&amp; args_json) {
+    auto view = views_[view_name];
+    std::string script = function_name + "(" + args_json + ");";
+    view-&gt;EvaluateScript(String(script.c_str()));
+}</code></pre>
+    </div>
+
+    <h2 id="pixel-path">O path do pixel</h2>
+    <p>Porque todo frame é precioso:</p>
+
+    <ol>
+      <li><strong>Ultralight render</strong> — o engine desenha o DOM em um buffer <code>BGRA8</code>.</li>
+      <li><strong>Dirty bounds</strong> — o manager pergunta à surface quais pixels mudaram.</li>
+      <li><strong>Conversão</strong> — os pixels sujos são convertidos para <code>RGBA8</code> pixel a pixel.</li>
+      <li><strong>Workaround de alpha</strong> — pixels com cor mas <code>alpha=0</code> têm o alpha forçado para 255 (quirk do bitmap path).</li>
+      <li><strong>Upload</strong> — <code>texture-&gt;updatePixels(rect, pixels)</code> faz o upload seletivo para a GPU.</li>
+      <li><strong>Draw quad</strong> — o Painter desenha a textura como um quad sobre a tela.</li>
+    </ol>
+
+    <div class="callout success">
+      <div class="callout-icon">✅</div>
+      <div class="callout-body">
+        <p class="callout-title">Por que dirty bounds?</p>
+        <p>Uma view 1280×720 tem ~3.5MB de pixels. Fazer upload completo a cada frame custaria 210 MB/s a 60 FPS. Com dirty bounds, só as regiões alteradas viajam para a GPU — tipicamente alguns kilobytes por frame.</p>
+      </div>
+    </div>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#camadas" class="active">Camadas</a></li>
+      <li><a href="#loop">Loop principal</a></li>
+      <li><a href="#input">Roteamento de input</a></li>
+      <li><a href="#bridge-fluxo">Fluxo da bridge</a></li>
+      <li><a href="#pixel-path">O path do pixel</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'architecture' });</script>
+</body>
+</html>

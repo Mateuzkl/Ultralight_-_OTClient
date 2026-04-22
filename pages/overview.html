@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>O que é Ultralight — Guia OTClient 4.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>/</span>
+        <span>Introdução</span>
+        <span>/</span>
+        <span>O que é Ultralight</span>
+      </div>
+      <h1>O que é Ultralight?</h1>
+      <p class="description">
+        Um engine de renderização web leve baseado em WebKit, desenhado para ser embutido em aplicações nativas — e agora rodando sobre o OTClient 4.0.
+      </p>
+    </div>
+
+    <h2 id="intro">Em uma frase</h2>
+    <p>
+      <a href="https://ultralig.ht/" target="_blank">Ultralight</a> renderiza HTML5, CSS3 e JavaScript em uma <strong>textura</strong>. Você coloca essa textura onde quiser — no nosso caso, em cima da tela do OTClient via OpenGL.
+    </p>
+
+    <div class="callout tip">
+      <div class="callout-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path></svg>
+      </div>
+      <div class="callout-body">
+        <p class="callout-title">Nota do autor</p>
+        <p>Este guia é um "gostinho" do que foi feito. A lógica das telas, HTML, CSS e JS é <strong>por conta de vocês</strong>. A parte difícil (encanamento C++) está documentada aqui.</p>
+      </div>
+    </div>
+
+    <h2 id="por-que">Por que é útil num cliente Tibia?</h2>
+    <p>
+      Você pode criar <strong>painéis inteiros em HTML/CSS</strong> sem tocar em OTUI. Login screen, Pokédex, inventário, perfil — qualquer coisa que você abriria num browser pode virar uma janela dentro do jogo.
+    </p>
+
+    <ul>
+      <li><strong>Login screens animadas</strong> com vídeo de fundo, partículas CSS, tudo que quiser.</li>
+      <li><strong>Dashboards de personagem</strong> com gráficos (Chart.js, D3, etc.) embutidos.</li>
+      <li><strong>Lojas e marketplaces</strong> com layout responsivo e imagens dinâmicas.</li>
+      <li><strong>Pokédex / Bestiário</strong> com busca, filtros e transições fluidas.</li>
+      <li><strong>Perfis estilo MMO moderno</strong> com abas, animações, cards.</li>
+    </ul>
+
+    <h2 id="como">Como funciona (o resumo)</h2>
+    <p>
+      O fluxo de alto nível tem quatro passos e acontece <strong>todo frame</strong>:
+    </p>
+
+    <ol>
+      <li>O Ultralight renderiza o DOM da view num <code>BitmapSurface</code> em memória.</li>
+      <li>O manager lê os pixels sujos (<em>dirty bounds</em>) e converte BGRA → RGBA.</li>
+      <li>A região convertida é enviada para uma textura OpenGL via <code>texture-&gt;updatePixels()</code>.</li>
+      <li>A textura é desenhada sobre a tela do OTClient com transparência nativa.</li>
+    </ol>
+
+    <div class="callout info">
+      <div class="callout-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+      </div>
+      <div class="callout-body">
+        <p class="callout-title">CPU renderer, por quê?</p>
+        <p>A integração usa <code>is_accelerated = false</code> (BitmapSurface). Isso evita conflitos com o contexto OpenGL do OTClient. A conversão BGRA→RGBA é feita em software com dirty bounds para minimizar o custo de upload a cada frame.</p>
+      </div>
+    </div>
+
+    <h2 id="exemplo-minimal">Exemplo mínimo</h2>
+    <p>Três linhas de Lua para ter uma tela HTML rodando:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge lua">Lua</span>
+          <span>init.lua</span>
+        </div>
+        <button class="copy-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          Copiar
+        </button>
+      </div>
+      <pre><code data-lang="lua">g_ultralight.initialize()
+g_ultralight.createView("login", 1280, 720, "/modules/login/ui.html")
+g_ultralight.setViewVisible("login", true)</code></pre>
+    </div>
+
+    <p>
+      E dentro do <code>ui.html</code>? Qualquer HTML válido:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge html">HTML</span>
+          <span>modules/login/ui.html</span>
+        </div>
+        <button class="copy-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          Copiar
+        </button>
+      </div>
+      <pre><code data-lang="js">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;&lt;style&gt;
+  body { background: linear-gradient(135deg, #0f172a, #1e293b); color: #fff; font-family: sans-serif; }
+  .card { max-width: 400px; margin: 100px auto; padding: 40px; background: rgba(255,255,255,0.05); border-radius: 16px; }
+  input { width: 100%; padding: 12px; margin-bottom: 12px; background: #0f172a; color: #fff; border: 1px solid #334155; border-radius: 8px; }
+&lt;/style&gt;&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="card"&gt;
+    &lt;h1&gt;Login&lt;/h1&gt;
+    &lt;input placeholder="Conta" /&gt;
+    &lt;input placeholder="Senha" type="password" /&gt;
+    &lt;button onclick="window.callLuaFunction('LoginModule.doLogin')"&gt;Entrar&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+    </div>
+
+    <h2 id="proximos">Próximos passos</h2>
+    <p>Nas próximas seções você vai entender:</p>
+    <ul>
+      <li><a href="architecture.html">Como as peças se conectam</a> (diagrama de integração).</li>
+      <li><a href="cmake.html">O módulo CMake</a> que torna o SDK detectável.</li>
+      <li><a href="manager-impl.html">O manager</a> — coração da integração.</li>
+      <li><a href="lua-usage.html">Como consumir tudo a partir do Lua</a>.</li>
+    </ul>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#intro" class="active">Em uma frase</a></li>
+      <li><a href="#por-que">Por que é útil</a></li>
+      <li><a href="#como">Como funciona</a></li>
+      <li><a href="#exemplo-minimal">Exemplo mínimo</a></li>
+      <li><a href="#proximos">Próximos passos</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'overview' });</script>
+</body>
+</html>

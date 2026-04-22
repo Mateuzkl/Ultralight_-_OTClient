@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CMake & FindUltralight — Guia OTClient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+
+<div id="header-slot"></div>
+
+<main class="main">
+<div class="docs-layout">
+
+  <div id="sidebar-slot"></div>
+
+  <article class="content">
+    <div class="content-header">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a> <span>/</span>
+        <span>Integração C++</span> <span>/</span>
+        <span>CMake & FindUltralight</span>
+      </div>
+      <h1>CMake &amp; FindUltralight</h1>
+      <p class="description">
+        O módulo CMake que localiza o SDK do Ultralight e torna a feature detectável automaticamente — com <code>QUIET</code> para não quebrar builds sem o SDK.
+      </p>
+    </div>
+
+    <h2 id="findmodule">1. <code>cmake/FindUltralight.cmake</code> <span class="badge new">NOVO</span></h2>
+    <p>
+      Arquivo novo. Procura o SDK em alguns caminhos padrão, com override opcional via <code>ULTRALIGHT_SDK_PATH</code>.
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cmake">CMake</span>
+          <span>cmake/FindUltralight.cmake</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cmake">find_path(Ultralight_INCLUDE_DIR
+    NAMES Ultralight/Ultralight.h
+    HINTS
+        "${ULTRALIGHT_SDK_PATH}/include"
+        "C:/ultralight-free-sdk*/include"
+        "${CMAKE_SOURCE_DIR}/../ultralight-free-sdk*/include"
+)
+
+find_library(Ultralight_LIBRARY      NAMES Ultralight      HINTS ...)
+find_library(UltralightCore_LIBRARY  NAMES UltralightCore  HINTS ...)
+find_library(WebCore_LIBRARY         NAMES WebCore         HINTS ...)
+find_library(AppCore_LIBRARY         NAMES AppCore         HINTS ...)
+
+include(FindPackageHandleStandardArgs)
+find_package_handle_standard_args(Ultralight
+    REQUIRED_VARS Ultralight_INCLUDE_DIR Ultralight_LIBRARY
+                  UltralightCore_LIBRARY WebCore_LIBRARY AppCore_LIBRARY
+)</code></pre>
+    </div>
+
+    <div class="callout info">
+      <div class="callout-icon">ℹ️</div>
+      <div class="callout-body">
+        <p class="callout-title">Sem esse arquivo?</p>
+        <p>Se o <code>FindUltralight.cmake</code> não estiver presente, o CMake não acha o SDK e compila <strong>sem suporte ao Ultralight</strong> — sem erros, é opcional. É a beleza da integração.</p>
+      </div>
+    </div>
+
+    <h2 id="cmakelists">2. <code>src/CMakeLists.txt</code> <span class="badge modified">MODIFICADO</span></h2>
+    <p>Três pontos de mudança, comentados abaixo.</p>
+
+    <h3>a) <code>find_package</code> do SDK (~linha 136)</h3>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cmake">CMake</span>
+          <span>src/CMakeLists.txt</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cmake">find_package(Ultralight QUIET)</code></pre>
+    </div>
+
+    <p>
+      O <code>QUIET</code> faz com que a ausência do SDK <strong>não cause erro</strong> — a feature é habilitada automaticamente apenas quando o SDK está presente.
+    </p>
+
+    <h3>b) Adicionar o <code>.cpp</code> à build</h3>
+    <p>Dentro de um bloco <code>if(Ultralight_FOUND)</code>:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cmake">CMake</span>
+          <span>src/CMakeLists.txt</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cmake">if(Ultralight_FOUND)
+    set(SOURCE_FILES ${SOURCE_FILES}
+            framework/ultralight/ultralightmanager.cpp
+    )
+    message(STATUS "Ultralight: ENABLED")
+else()
+    message(STATUS "Ultralight: DISABLED (SDK not found)")
+endif()</code></pre>
+    </div>
+
+    <h3>c) Include dirs e link das bibliotecas</h3>
+    <p>
+      Usando geradores <code>$&lt;$&lt;BOOL:...&gt;:...&gt;</code> para que os paths só sejam incluídos quando a flag está ativa:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge cmake">CMake</span>
+          <span>src/CMakeLists.txt · target_* blocks</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="cmake"># includes
+$&lt;$&lt;BOOL:${Ultralight_FOUND}&gt;:${Ultralight_INCLUDE_DIR}&gt;
+
+# libs
+$&lt;$&lt;BOOL:${Ultralight_FOUND}&gt;:${Ultralight_LIBRARY}&gt;
+$&lt;$&lt;BOOL:${Ultralight_FOUND}&gt;:${UltralightCore_LIBRARY}&gt;
+$&lt;$&lt;BOOL:${Ultralight_FOUND}&gt;:${WebCore_LIBRARY}&gt;
+$&lt;$&lt;BOOL:${Ultralight_FOUND}&gt;:${AppCore_LIBRARY}&gt;</code></pre>
+    </div>
+
+    <h2 id="output">Output esperado do CMake</h2>
+    <p>Se tudo estiver certo, você verá no output do CMake:</p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge bash">Terminal</span>
+          <span>cmake output</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="bash">-- Found Ultralight: C:/ultralight-free-sdk-1.4.0-win-x64/lib/Ultralight.lib
+-- Ultralight: ENABLED</code></pre>
+    </div>
+
+    <p>
+      Se o SDK <strong>não</strong> estiver presente:
+    </p>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-filename">
+          <span class="lang-badge bash">Terminal</span>
+          <span>cmake output (sem SDK)</span>
+        </div>
+        <button class="copy-btn">📋 Copiar</button>
+      </div>
+<pre><code data-lang="bash">-- Ultralight: DISABLED (SDK not found)</code></pre>
+    </div>
+
+    <div class="callout success">
+      <div class="callout-icon">✅</div>
+      <div class="callout-body">
+        <p class="callout-title">100% opcional</p>
+        <p>Esta abordagem é <strong>não-invasiva</strong>. O CMake detecta o SDK uma vez, e o código C++ usa <code>#if __has_include(&lt;Ultralight/Ultralight.h&gt;)</code> para compilar condicionalmente. Ninguém que fizer <code>git pull</code> do seu fork vai ter problemas.</p>
+      </div>
+    </div>
+
+    <div id="pagination-slot"></div>
+  </article>
+
+  <aside class="toc">
+    <div class="toc-title">Nesta página</div>
+    <ul class="toc-list">
+      <li><a href="#findmodule" class="active">FindUltralight.cmake</a></li>
+      <li><a href="#cmakelists">src/CMakeLists.txt</a></li>
+      <li><a href="#output">Output do CMake</a></li>
+    </ul>
+  </aside>
+
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="../js/shared.js"></script>
+<script src="../js/app.js"></script>
+<script>mountLayout({ activeKey: 'cmake' });</script>
+</body>
+</html>
